@@ -2858,6 +2858,7 @@ window.wizardStartSaison = async function() {
       alm: d.alm,
       jahr: d.jahr,
       auftriebDatum: new Date(d.auftrieb+'T06:00').getTime(),
+      almStandort: (window.saisonInfo && window.saisonInfo.almStandort) || null,   // v54.70: Standort der Alm bleibt
     });
 
     // Wizard schließen
@@ -2987,6 +2988,7 @@ function renderWeide() {
     : alleVerlauf;
   return `
     <div class="page-header"><h2>🌿 Weidegang</h2><button class="btn-primary" onclick="showWeideTagForm()">+ Heute</button></div>
+    <button class="btn-secondary" style="width:100%;margin-bottom:.8rem" onclick="navigate('weide_milch')">📊 Milch pro Weide (mit Wetter)</button>
     <div class="section-title">Weiden <button class="btn-xs" style="margin-left:.5rem" onclick="showWeideForm()">+ anlegen</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.8rem">
       ${weidenListe.map(([id,w])=>`<div class="weide-chip"><span>${w.name}</span>${w.ha?`<span style="font-size:.68rem;color:var(--text3)"> ${w.ha}ha</span>`:''}<button onclick="deleteWeide('${id}')" style="background:none;border:none;color:var(--text3);cursor:pointer;padding:0 0 0 4px;font-size:.8rem">✕</button></div>`).join('')||`<span style="color:var(--text3);font-size:.82rem">Noch keine Weiden</span>`}
@@ -6039,11 +6041,12 @@ window.renderBenutzer = function() {
   
   // v54.66: Liste wurde beim Öffnen nie geladen → jetzt sofort laden (max. alle 20 s neu),
   //         bis dahin letzten Stand zeigen
-  if(!window._benutzerLaedt && (!window._benutzerGeladenTs || Date.now() - window._benutzerGeladenTs > 20000)) {
+  const _laedtHaengt = window._benutzerLaedt && Date.now() - window._benutzerLaedt > 25000;
+  if((!window._benutzerLaedt || _laedtHaengt) && (!window._benutzerGeladenTs || Date.now() - window._benutzerGeladenTs > 20000)) {
     setTimeout(() => window.loadBenutzerListe && window.loadBenutzerListe(), 0);
   }
   return '<div class="page-header"><h2>👤 Benutzer</h2><button class="btn-secondary" onclick="window._benutzerGeladenTs=0;loadBenutzerListe()" title="Neu laden">↻</button></div>' +
-    '<div id="benutzer-liste">' + (window._benutzerHtml || '<div style="text-align:center;color:var(--text3)">⏳ Lade…</div>') + '</div>' +
+    '<div id="benutzer-liste">' + (window._benutzerHtml || '<div style="text-align:center;color:var(--text3)">⏳ Lade… <span style="font-size:.75rem">(dauert es lange? ↻ oben tippen)</span></div>') + '</div>' +
     '<div class="section-title" style="margin-top:.8rem">Neuen Benutzer anlegen</div>' +
     '<div class="card-section">' +
     '<input id="nb-email" class="inp" type="email" placeholder="E-Mail *" style="margin-bottom:.4rem" />' +
@@ -6092,9 +6095,11 @@ function _hpZuletztText(ts) {
 }
 
 window.loadBenutzerListe = async function() {
-  const el = document.getElementById('benutzer-liste');
-  if(!el || window._benutzerLaedt) return;
-  window._benutzerLaedt = true;
+  // v54.70: Ergebnis immer in die AKTUELLE Liste schreiben (Seite kann inzwischen neu gezeichnet sein);
+  //         hängender Ladevorgang (z. B. App im Hintergrund) blockiert nach 25 s nicht mehr
+  if(window._benutzerLaedt && Date.now() - window._benutzerLaedt < 25000) return;
+  const _ladeId = window._benutzerLaedt = Date.now();
+  const el = { _h: '', set innerHTML(h) { this._h = h; const z = document.getElementById('benutzer-liste'); if(z) z.innerHTML = h; }, get innerHTML() { return this._h; } };
   const _zeit = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Zeitüberschreitung')), ms))]);
   try {
     const snap = await _zeit(firebase.database().ref('benutzer').get(), 20000);
@@ -6142,9 +6147,7 @@ window.loadBenutzerListe = async function() {
   } catch(e) {
     el.innerHTML = '<div class="empty-state">Benutzer konnten nicht geladen werden (' + String(e && e.message || e).replace(/[<>&"]/g, '') + ').<br><button class="btn-secondary" style="margin-top:.5rem" onclick="window._benutzerGeladenTs=0;loadBenutzerListe()">↻ Nochmal versuchen</button></div>';
   } finally {
-    window._benutzerLaedt = false;
-    const neu = document.getElementById('benutzer-liste');   // Seite wurde inzwischen neu gezeichnet?
-    if(neu && neu !== el && window._benutzerHtml) neu.innerHTML = window._benutzerHtml;
+    if(window._benutzerLaedt === _ladeId) window._benutzerLaedt = 0;
   }
 };
 
