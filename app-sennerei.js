@@ -666,7 +666,7 @@
     const parseNum = (id) => {
       const v = document.getElementById(id)?.value;
       const n = parseFloat(String(v||'').replace(',','.'));
-      return isNaN(n) ? 0 : Math.round(n * 100) / 100;
+      return isNaN(n) ? 0 : Math.max(0, Math.round(n * 100) / 100);   // v54.70: nie negativ
     };
     const parseI = (id) => parseInt(document.getElementById(id)?.value) || 0;
     if(step === 2) {
@@ -767,6 +767,9 @@
       for(let i = 0; i < 2 && n; i++, n = n.nextElementSibling) unt = Math.max(unt, n.getBoundingClientRect().bottom);
       r = { top: r.top, bottom: Math.min(unt, r.top + (grenzeVorab(unten) - 60)) };
     }
+    // v54.70: Warn-Hinweis unter dem Feld mit anzeigen
+    const hw = el.nextElementSibling;
+    if(hw && /diff$/.test(hw.id || '') && hw.textContent.trim()) r = { top: r.top, bottom: Math.max(r.bottom, hw.getBoundingClientRect().bottom) };
     const oben = Math.max(sc.getBoundingClientRect().top, 0) + 8;
     const grenze = (unten != null ? unten : window.innerHeight) - 12;
     // Feld mit seiner Beschriftung zeigen
@@ -988,6 +991,9 @@
   function _diffZeigen(feldId) {
     const el = document.getElementById(_DIFF_FELDER[feldId]), f = document.getElementById(feldId);
     if(el && f) el.innerHTML = _butterDiffText(f.value, parseFloat(el.dataset.ziel) || 0, el.dataset.natur === '1');
+    // Ziffernblock offen → Feld samt neuer Warnung sichtbar halten
+    const np = document.getElementById('hp-np');
+    if(el && f && document.activeElement === f && np && np.offsetParent) _npSichtbar(f, np.getBoundingClientRect().top);
   }
   function _butterDiffZeigen() { _diffZeigen('sb-b-abgeholt'); }
   // Was dem Bauern noch zusteht (bei 2. Abholung schon Abgeholtes abziehen)
@@ -1452,16 +1458,17 @@
       const chargenK = String(data.kaese.chargen || '').split(/[,;]/).map(s => s.trim()).filter(Boolean);
 
       // ZUSATZ-Mengen dieser Abholung
+      const _pos = v => Math.max(0, parseFloat(v) || 0);   // v54.70: keine negativen Abholungen
       const zusatzK = {
-        klotze: parseInt(data.kaese.klotze) || 0,
-        abgeholt: parseFloat(data.kaese.abgeholt) || 0,
-        naturalrAbgeholt: parseFloat(data.kaese.naturalrAbgeholt) || 0,
+        klotze: Math.max(0, parseInt(data.kaese.klotze) || 0),
+        abgeholt: _pos(data.kaese.abgeholt),
+        naturalrAbgeholt: _pos(data.kaese.naturalrAbgeholt),
         chargen: chargenK
       };
       const zusatzB = {
-        klotze: parseInt(data.butter.klotze) || 0,
-        abgeholt: parseFloat(data.butter.abgeholt) || 0,
-        naturalrAbgeholt: parseFloat(data.butter.naturalrAbgeholt) || 0,
+        klotze: Math.max(0, parseInt(data.butter.klotze) || 0),
+        abgeholt: _pos(data.butter.abgeholt),
+        naturalrAbgeholt: _pos(data.butter.naturalrAbgeholt),
         chargen: chargenB
       };
 
