@@ -955,6 +955,7 @@ function render() {
     milch:        function(){return renderMilch();},
     milch_erfassen: function(){return renderMilchErfassen();},
     weide:        function(){return renderWeide();},
+    weide_milch:  function(){return (window.renderWeideMilch||renderWeide)();},
     saison:       function(){return renderSaison();},
     bestandsbuch: function(){return renderBestandsbuch();},
     einstellungen:function(){return renderEinstellungen();},
