@@ -12,6 +12,11 @@
   // ═══ A13: Was ist neu ═══════════════════════════════════════════════════
   // Neueste Version oben. Nur Punkte, die Nutzer merken.
   const CHANGELOG = [
+    { v: 'v54.70', punkte: [
+      'Weide → 📊 Milch pro Weide: Kesselmilch (Käse + Spezialitäten + Molkerei) je Weide vom Vortag, Ø pro Tag, Wetter auf der Alm und „wetterbereinigter“ Vergleich',
+      'Benutzer-Liste lädt zuverlässiger (auch nach Rückkehr in die App)',
+      'Abholung: Warnung bleibt über dem Ziffernblock sichtbar; keine Minus-Mengen mehr'
+    ]},
     { v: 'v54.69', punkte: [
       'Abholung: kleine Warnung, wenn ein Bauer mehr Butter oder Käse (oder Naturalrückgabe) mitnimmt als ihm zusteht – speichern geht trotzdem'
     ]},
