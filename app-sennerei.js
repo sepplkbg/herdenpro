@@ -969,18 +969,38 @@
     const g = window.hpButterKlotzKg ? parseFloat(window.hpButterKlotzKg()) : NaN;
     return g > 0 ? g : 0.5;
   }
-  function _butterDiffText(kg, ziel) {
+  function _butterDiffText(kg, ziel, natur) {
     kg = parseFloat(String(kg == null ? '' : kg).replace(',', '.'));
-    if(!(kg > 0) || !(ziel > 0)) return '';
+    if(!(kg > 0)) return '';
+    ziel = ziel > 0 ? ziel : 0;
+    // v54.69: kleine Warnung, wenn mehr genommen wird als zusteht (Speichern bleibt erlaubt)
+    if(natur) return kg > ziel + 0.001
+      ? '<span style="color:#ff9632">⚠ ' + kgTxt(Math.round((kg - ziel) * 100) / 100) + ' kg mehr als der Anspruch (' + kgTxt(ziel) + ' kg)</span>' : '';
+    if(ziel === 0) return '<span style="color:#ff9632">⚠ Nichts zum Abholen – ' + kgTxt(kg) + ' kg zu viel</span>';
     const diff = Math.round((kg - ziel) * 100) / 100;
     if(diff === 0) return '<span style="color:var(--green)">✓ genau die Menge zum Abholen</span>';
     return diff > 0
-      ? '<span style="color:#ff9632">▲ ' + kgTxt(diff) + ' kg mehr als zum Abholen (' + kgTxt(ziel) + ' kg)</span>'
+      ? '<span style="color:#ff9632">⚠ ' + kgTxt(diff) + ' kg mehr als zum Abholen (' + kgTxt(ziel) + ' kg)</span>'
       : '<span style="color:#6abfdb">▼ ' + kgTxt(-diff) + ' kg weniger als zum Abholen (' + kgTxt(ziel) + ' kg)</span>';
   }
-  function _butterDiffZeigen() {
-    const el = document.getElementById('sb-b-diff'), f = document.getElementById('sb-b-abgeholt');
-    if(el && f) el.innerHTML = _butterDiffText(f.value, parseFloat(el.dataset.ziel) || 0);
+  // Hinweis-Felder: Eingabe-ID → Hinweis-ID (Butter + Käse, Abgeholt + Naturalrückgabe)
+  const _DIFF_FELDER = { 'sb-b-abgeholt': 'sb-b-diff', 'sb-k-abgeholt': 'sb-k-diff', 'sb-b-natabg': 'sb-b-natdiff', 'sb-k-natabg': 'sb-k-natdiff' };
+  function _diffZeigen(feldId) {
+    const el = document.getElementById(_DIFF_FELDER[feldId]), f = document.getElementById(feldId);
+    if(el && f) el.innerHTML = _butterDiffText(f.value, parseFloat(el.dataset.ziel) || 0, el.dataset.natur === '1');
+  }
+  function _butterDiffZeigen() { _diffZeigen('sb-b-abgeholt'); }
+  // Was dem Bauern noch zusteht (bei 2. Abholung schon Abgeholtes abziehen)
+  function _restAbholen(b, art) {
+    const p = b[art] || {};
+    return Math.max(0, Math.round(((p.zumAbholen || 0) - (b.abgeholtAm ? (p.abgeholt || 0) : 0)) * 100) / 100);
+  }
+  function _restNatur(b, art) {
+    const p = b[art] || {};
+    return Math.max(0, Math.round(((p.naturalrAnspruch || 0) - (b.abgeholtAm ? (p.naturalrAbgeholt || 0) : 0)) * 100) / 100);
+  }
+  function _diffDiv(id, ziel, wert, natur) {
+    return '<div id="' + id + '" data-ziel="' + ziel + '"' + (natur ? ' data-natur="1"' : '') + ' style="font-size:.78rem;margin:-.25rem 0 .6rem;min-height:1em">' + _butterDiffText(wert, ziel, natur) + '</div>';
   }
   // Klötze geändert → kg neu rechnen (kg bleibt danach von Hand änderbar)
   window.sennereiButterKlotzeEingabe = function() {
@@ -990,7 +1010,7 @@
     f.value = n > 0 ? kgTxt(Math.round(n * _butterKlotzKg() * 100) / 100) : '';
     _butterDiffZeigen();
   };
-  document.addEventListener('input', e => { if(e.target && e.target.id === 'sb-b-abgeholt') _butterDiffZeigen(); });
+  document.addEventListener('input', e => { if(e.target && _DIFF_FELDER[e.target.id]) _diffZeigen(e.target.id); });
   // Abholvorschlag mit einem Tipp übernehmen
   window.sennereiButterVorschlag = function(klotze) {
     const k = document.getElementById('sb-b-klotze');
@@ -1234,7 +1254,7 @@
     const chargenChips = _sennereiChargenChips('butter', 'sb-b-chargen');
     // v54.63: Klötze erfassen, kg = Klötze × Klotzgewicht (Einstellung bei den Butter-Etiketten)
     const gewicht = _butterKlotzKg();
-    const ziel = Math.max(0, Math.round(((bt.zumAbholen || 0) - (b.abgeholtAm ? (bt.abgeholt || 0) : 0)) * 100) / 100);
+    const ziel = _restAbholen(b, 'butter');
     const vorschlagKl = (!b.abgeholtAm && parseInt(klotzeVorschlag) > 0) ? parseInt(klotzeVorschlag) : (ziel > 0 ? Math.ceil(ziel / gewicht - 0.001) : 0);
     const vorschlagKg = Math.round(vorschlagKl * gewicht * 100) / 100;
     return `
@@ -1258,7 +1278,7 @@
         <input id="sb-b-chargen" class="inp" type="text" inputmode="none" data-np="charge" enterkeyhint="next" autocomplete="off" placeholder="z.B. 1208, 1508" value="${d.chargen || ''}" style="margin-bottom:.4rem" />
         ${chargenChips}
         ${bt.naturalrAnspruch ? `<label class="inp-label" style="margin-top:.6rem">Naturalrückgabe abgeholt (kg) — Anspruch: ${kgTxt(bt.naturalrAnspruch)} kg</label>
-          ${kgFeld('sb-b-natabg', d.naturalrAbgeholt, '')}` : '<input type="hidden" id="sb-b-natabg" value="0" />'}
+          ${kgFeld('sb-b-natabg', d.naturalrAbgeholt, '')}${_diffDiv('sb-b-natdiff', _restNatur(b, 'butter'), d.naturalrAbgeholt, true)}` : '<input type="hidden" id="sb-b-natabg" value="0" />'}
       </div>
     `;
   }
@@ -1284,11 +1304,12 @@
         <input id="sb-k-klotze" class="inp" type="text" inputmode="none" data-np="int" enterkeyhint="next" autocomplete="off" value="${d.klotze || ''}" style="margin-bottom:.5rem" />
         <label class="inp-label">Tatsächlich abgeholt (kg)</label>
         ${kgFeld('sb-k-abgeholt', d.abgeholt, abholvorschlagK)}
+        ${_diffDiv('sb-k-diff', _restAbholen(b, 'kaese'), d.abgeholt, false)}
         <label class="inp-label">Chargen (Produktionsdatum, kommagetrennt) — z.B. 1208, 1508</label>
         <input id="sb-k-chargen" class="inp" type="text" inputmode="none" data-np="charge" enterkeyhint="next" autocomplete="off" placeholder="z.B. 1208, 1508" value="${d.chargen || ''}" style="margin-bottom:.4rem" />
         ${chargenChips}
         ${k.naturalrAnspruch ? `<label class="inp-label" style="margin-top:.6rem">Naturalrückgabe abgeholt (kg) — Anspruch: ${kgTxt(k.naturalrAnspruch)} kg</label>
-          ${kgFeld('sb-k-natabg', d.naturalrAbgeholt, '')}` : '<input type="hidden" id="sb-k-natabg" value="0" />'}
+          ${kgFeld('sb-k-natabg', d.naturalrAbgeholt, '')}${_diffDiv('sb-k-natdiff', _restNatur(b, 'kaese'), d.naturalrAbgeholt, true)}` : '<input type="hidden" id="sb-k-natabg" value="0" />'}
       </div>
     `;
   }
@@ -1382,7 +1403,14 @@
     const k = data.kaese || {};
     const bt = data.butter || {};
     const sig = data.signaturPng;
+    const warn = [];
+    const zuViel = (wert, ziel, txt) => { const w = Math.round(((+wert || 0) - ziel) * 100) / 100; if(w > 0.001) warn.push(txt + ': ' + kgTxt(w) + ' kg mehr als zusteht'); };
+    zuViel(bt.abgeholt, _restAbholen(b, 'butter'), 'Butter');
+    zuViel(bt.naturalrAbgeholt, _restNatur(b, 'butter'), 'Butter Naturalrückgabe');
+    zuViel(k.abgeholt, _restAbholen(b, 'kaese'), 'Käse');
+    zuViel(k.naturalrAbgeholt, _restNatur(b, 'kaese'), 'Käse Naturalrückgabe');
     return `
+      ${warn.length ? '<div style="background:rgba(255,150,50,.12);border:1px solid #ff9632;color:#ff9632;border-radius:8px;padding:.5rem .7rem;margin-bottom:.7rem;font-size:.85rem">⚠ ' + warn.join('<br>⚠ ') + '<div style="color:var(--text3);font-size:.75rem;margin-top:.2rem">Speichern ist trotzdem möglich.</div></div>' : ''}
       <div class="section-title">✓ Alle Werte auf einen Blick</div>
       <div class="card-section" style="padding:.7rem .8rem;margin-bottom:.7rem">
         <div style="font-size:1rem;font-weight:700;color:var(--gold);margin-bottom:.4rem">${b.name}</div>
