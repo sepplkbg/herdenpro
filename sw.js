@@ -14,6 +14,7 @@ const SHELL_FILES = [
   'app-views.js',
   'app-milch-v2.js',
   'app-milch-xlsx.js',
+  'app-weide-milch.js',
   'app-milch-screenshot.js',
   'app-milchsperre.js',
   'app-milestone.js',
@@ -57,7 +58,7 @@ const SCOPE = self.registration.scope;               // z.B. https://sepplkbg.gi
 // v54.22: Cache-Name pro App — beide Almen liegen auf derselben Domain und dürfen sich
 // gegenseitig nicht die Offline-Caches löschen.
 const APP_ID = new URL(SCOPE).pathname.replace(/\W+/g, '_');   // _herdenpro_ / _HerdenPro_Falkaunsalm_
-const CACHE = 'herdenpro-v373' + APP_ID;
+const CACHE = 'herdenpro-v374' + APP_ID;
 const SHELL = SHELL_FILES.map(f => new URL(f, SCOPE).href);
 const INDEX_URL = new URL('index.html', SCOPE).href;
 
